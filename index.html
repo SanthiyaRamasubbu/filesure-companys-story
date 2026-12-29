@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>A Company's Story — FileSure</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --surface: #111827;
+      --surface-2: #182235;
+      --border: #283548;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #6366f1;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --ok: #10b981;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1060px; margin: 0 auto; padding: 20px 16px 64px; }
+    header {
+      display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between;
+      align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: clamp(1.35rem, 3vw, 2rem); overflow-wrap: anywhere; }
+    .sub { color: var(--muted); font-size: 0.92rem; overflow-wrap: anywhere; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, select {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 12px; font-size: 0.88rem; cursor: pointer;
+    }
+    button.active { background: var(--accent); border-color: var(--accent); font-weight: 600; }
+    .grid-4 {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px; margin: 18px 0;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px; min-width: 0;
+    }
+    .label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .value { font-size: 1.45rem; font-weight: 700; margin-top: 4px; overflow-wrap: anywhere; }
+    .section { margin-top: 22px; }
+    .section h2 { font-size: 1.15rem; margin: 0 0 10px; }
+    .issues { display: grid; gap: 10px; }
+    .issue {
+      background: var(--surface); border-left: 4px solid var(--warn);
+      border-top: 1px solid var(--border); border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border); border-radius: 8px; padding: 12px 14px;
+    }
+    .issue.high { border-left-color: var(--danger); }
+    .issue.info { border-left-color: var(--accent); }
+    .badge {
+      display: inline-block; font-size: 0.72rem; font-weight: 600;
+      padding: 2px 8px; border-radius: 999px; background: var(--surface-2); margin-right: 6px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+    .table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+    textarea {
+      width: 100%; min-height: 150px; background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-family: ui-monospace, monospace;
+    }
+    .error { color: #fca5a5; background: #450a0a; border: 1px solid #991b1b; padding: 10px 12px; border-radius: 8px; margin-top: 8px; }
+    .empty { color: var(--muted); padding: 20px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1 id="company-title">Loading filings…</h1>
+        <div class="sub" id="company-sub">MCA filing story, unit normalization, and data audit</div>
+      </div>
+      <div class="controls">
+        <button id="unit-lakhs" class="active" type="button">₹ Lakhs</button>
+        <button id="unit-crores" type="button">₹ Crores</button>
+        <button id="toggle-s1239" type="button">Fix S1239 scale: OFF</button>
+      </div>
+    </header>
+
+    <section class="grid-4" id="kpi-grid"></section>
+
+    <section class="section card">
+      <h2>Revenue & Profit Trajectory (Normalized Accounts)</h2>
+      <canvas id="finance-chart" height="120"></canvas>
+    </section>
+
+    <section class="section">
+      <h2>Data Issues Found & How Handled</h2>
+      <div class="issues" id="issues-list"></div>
+    </section>
+
+    <section class="section">
+      <h2>Year-by-Year Filings Timeline</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>ID</th>
+              <th>Form</th>
+              <th>FY</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody id="timeline-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section card">
+      <h2>Test Custom / Edge-Case JSON (Empty, Invalid, or Long)</h2>
+      <div class="controls" style="margin-bottom: 10px;">
+        <button id="load-sample" type="button">Load Tarangini Sample</button>
+        <button id="clear-json" type="button">Test Empty</button>
+        <button id="invalid-json" type="button">Test Invalid JSON</button>
+        <button id="apply-json" class="active" type="button">Render JSON</button>
+      </div>
+      <textarea id="json-input" aria-label="Filings JSON input"></textarea>
+      <div id="json-status"></div>
+    </section>
+  </div>
+
+  <script type="module">
+    import { processFilings } from './src/dataProcessor.js';
+
+    let rawData = null;
+    let unitMode = 'lakhs'; // 'lakhs' | 'crores'
+    let fixS1239Scale = false;
+    let chartInstance = null;
+
+    const fmtMoney = (lakhs) => {
+      if (lakhs === null || lakhs === undefined || Number.isNaN(lakhs)) return '—';
+      if (unitMode === 'crores') return `₹${(lakhs / 100).toFixed(2)} Cr`;
+      return `₹${lakhs.toFixed(1)} L`;
+    };
+
+    const escapeHtml = (str) =>
+      String(str ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+
+    function render() {
+      const statusEl = document.getElementById('json-status');
+      statusEl.innerHTML = '';
+
+      if (!rawData) {
+        document.getElementById('company-title').textContent = 'No filings loaded';
+        document.getElementById('kpi-grid').innerHTML = '<div class="card empty">Paste JSON below or click "Load Tarangini Sample".</div>';
+        document.getElementById('issues-list').innerHTML = '';
+        document.getElementById('timeline-body').innerHTML = '<tr><td colspan="5" class="empty">No records to display.</td></tr>';
+        if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+        return;
+      }
+
+      const result = processFilings(rawData, { fixS1239Scale });
+      document.getElementById('company-title').textContent = result.company;
+      document.getElementById('company-sub').textContent =
+        `${result.note || 'Filing audit view'} · ${result.timeline.length} records after dedup`;
+
+      const latest = result.financialSeries[result.financialSeries.length - 1];
+      const margin = latest && latest.revenueLakhs
+        ? `${((latest.profitLakhs / latest.revenueLakhs) * 100).toFixed(1)}%`
+        : '—';
+
+      document.getElementById('kpi-grid').innerHTML = `
+        <div class="card"><div class="label">Latest Revenue (${escapeHtml(latest?.fy || '')})</div><div class="value">${fmtMoney(latest?.revenueLakhs)}</div></div>
+        <div class="card"><div class="label">Latest Profit (${escapeHtml(latest?.fy || '')})</div><div class="value">${fmtMoney(latest?.profitLakhs)}</div></div>
+        <div class="card"><div class="label">Latest Margin</div><div class="value">${escapeHtml(margin)}</div></div>
+        <div class="card"><div class="label">Issues Flagged</div><div class="value">${result.issues.length}</div></div>
+      `;
+
+      document.getElementById('issues-list').innerHTML = result.issues.length
+        ? result.issues.map((i) => `
+            <div class="issue ${escapeHtml(i.severity)}">
+              <span class="badge">${escapeHtml(i.severity.toUpperCase())}</span>
+              <span class="badge">${escapeHtml(i.filingIds.join(', '))}</span>
+              <strong>${escapeHtml(i.summary)}</strong>
+              <div class="sub">${escapeHtml(i.detail)}</div>
+            </div>
+          `).join('')
+        : '<div class="card empty">No anomalies detected.</div>';
+
+      document.getElementById('timeline-body').innerHTML = result.timeline.map((t) => {
+        const isSuperseded = result.supersededIds.has(t.id);
+        const extra = [
+          t.revenue !== undefined ? `rev: ${t.revenue} ${t.unit || ''}` : '',
+          t.profit !== undefined ? `profit: ${t.profit} ${t.unit || ''}` : '',
+          t.lender ? `lender: ${t.lender}` : '',
+          t.amount_inr ? `₹${t.amount_inr}` : '',
+          t.name ? `person: ${t.name}` : '',
+          t.note ? `note: ${t.note}` : '',
+          isSuperseded ? '[superseded by revised accounts]' : ''
+        ].filter(Boolean).join(' · ');
+
+        return `
+          <tr>
+            <td>${escapeHtml(t.normalizedDate || t.filed || '—')}</td>
+            <td>${escapeHtml(t.id || '—')}</td>
+            <td>${escapeHtml(t.form || '—')}</td>
+            <td>${escapeHtml(t.financial_year || '—')}</td>
+            <td>${escapeHtml(extra || '—')}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const labels = result.financialSeries.map((s) => s.fy);
+      const factor = unitMode === 'crores' ? 0.01 : 1;
+      const revData = result.financialSeries.map((s) => s.revenueLakhs !== null ? +(s.revenueLakhs * factor).toFixed(2) : null);
+      const profData = result.financialSeries.map((s) => s.profitLakhs !== null ? +(s.profitLakhs * factor).toFixed(2) : null);
+
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(document.getElementById('finance-chart'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: `Revenue (${unitMode === 'crores' ? '₹ Cr' : '₹ L'})`, data: revData, backgroundColor: '#6366f1' },
+            { label: `Profit (${unitMode === 'crores' ? '₹ Cr' : '₹ L'})`, data: profData, type: 'line', borderColor: '#10b981', tension: 0.25 }
+          ]
+        },
+        options: { responsive: true, scales: { y: { beginAtZero: false } } }
+      });
+    }
+
+    async function loadInitial() {
+      try {
+        const res = await fetch('./data/filings.json');
+        rawData = await res.json();
+        document.getElementById('json-input').value = JSON.stringify(rawData, null, 2);
+      } catch {
+        rawData = null;
+      }
+      render();
+    }
+
+    document.getElementById('unit-lakhs').onclick = () => {
+      unitMode = 'lakhs';
+      document.getElementById('unit-lakhs').classList.add('active');
+      document.getElementById('unit-crores').classList.remove('active');
+      render();
+    };
+    document.getElementById('unit-crores').onclick = () => {
+      unitMode = 'crores';
+      document.getElementById('unit-crores').classList.add('active');
+      document.getElementById('unit-lakhs').classList.remove('active');
+      render();
+    };
+    document.getElementById('toggle-s1239').onclick = (e) => {
+      fixS1239Scale = !fixS1239Scale;
+      e.target.textContent = `Fix S1239 scale: ${fixS1239Scale ? 'ON' : 'OFF'}`;
+      e.target.classList.toggle('active', fixS1239Scale);
+      render();
+    };
+    document.getElementById('clear-json').onclick = () => {
+      document.getElementById('json-input').value = '';
+      rawData = null;
+      render();
+    };
+    document.getElementById('invalid-json').onclick = () => {
+      document.getElementById('json-input').value = '{ "company": "Broken JSON", filings: [ ';
+      document.getElementById('apply-json').click();
+    };
+    document.getElementById('load-sample').onclick = loadInitial;
+    document.getElementById('apply-json').onclick = () => {
+      const txt = document.getElementById('json-input').value.trim();
+      if (!txt) { rawData = null; render(); return; }
+      try {
+        const parsed = JSON.parse(txt);
+        if (!parsed || !Array.isArray(parsed.filings)) throw new Error('JSON must include a "filings" array.');
+        rawData = parsed;
+        render();
+      } catch (err) {
+        document.getElementById('json-status').innerHTML = `<div class="error">Invalid JSON: ${escapeHtml(err.message)}</div>`;
+      }
+    };
+
+    loadInitial();
+  </script>
+</body>
+</html>
